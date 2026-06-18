@@ -1,0 +1,12 @@
+{
+  "name": "mindmate-ai",
+  "version": "1.0.0",
+  "description": "Root scripts for MindMate AI full-stack workspace",
+  "scripts": {
+    "dev": "npx concurrently -k -p \"[{name}]\" -n \"frontend,backend\" -c \"cyan,magenta\" \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "dev:backend": "python -m uvicorn backend.main:app --reload --port 8000",
+    "install:all": "npm install --prefix frontend && pip install -r backend/requirements.txt",
+    "test:backend": "python backend/test_api.py"
+  }
+}

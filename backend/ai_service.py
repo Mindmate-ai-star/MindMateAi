@@ -1,0 +1,203 @@
+import json
+import re
+import random
+from backend.config import GEMINI_API_KEY, OPENAI_API_KEY
+
+# Configure Gemini
+if GEMINI_API_KEY:
+    try:
+        import google.generativeai as genai
+        genai.configure(api_key=GEMINI_API_KEY)
+    except Exception as e:
+        print(f"Failed to configure Gemini client: {e}")
+
+def analyze_journal_entry(text: str, category: str, client_mood_score: int) -> dict:
+    """
+    Analyzes the user's journal entry text.
+    Returns a dictionary of analysis metrics and text recommendations.
+    """
+    
+    prompt = f"""
+    You are an expert mental health, emotional wellness, and career coach.
+    Analyze the following personal journal entry under the category "{category}".
+    
+    Journal text:
+    ---
+    {text}
+    ---
+    
+    Provided User Mood (1 to 10 where 1 is extremely low and 10 is wonderful): {client_mood_score}
+    
+    You must output a raw valid JSON object exactly conforming to this schema (no surrounding markdown formatting, no ```json tags, just raw JSON text):
+    {{
+        "mood_score": int, // Recalculated/refined score 1-10 based on text
+        "wellness_score": int, // Overall wellness indicator 0-100
+        "stress_level": int, // Stress intensity 0-10
+        "anxiety_level": int, // Anxiety intensity 0-10
+        "happiness_level": int, // Happiness level 0-10
+        "motivation_level": int, // Motivation level 0-10
+        "burnout_risk": int, // Burnout probability 0-10
+        "productivity_level": int, // Productivity estimation 0-10
+        "confidence_level": int, // Self-confidence level 0-10
+        "emotional_analysis": "string", // A deep, empathetic analysis of their emotional state (2-3 sentences)
+        "personalized_advice": "string", // Compassionate, actionable advice addressing their primary struggle (2-3 sentences)
+        "improvement_plan": ["string", "string", "string"] // Exactly 3 distinct, concrete, small actionable steps they can take today
+    }}
+    
+    Ensure the JSON is perfectly formatted, with no syntax errors or trailing commas.
+    """
+
+    # 1. Try Gemini
+    if GEMINI_API_KEY:
+        try:
+            import google.generativeai as genai
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            response = model.generate_content(prompt)
+            response_text = response.text.strip()
+            
+            # Clean up potential markdown formatting block
+            if response_text.startswith("```"):
+                # strip code block wrapper
+                response_text = re.sub(r"^```(?:json)?\n?", "", response_text)
+                response_text = re.sub(r"\n?```$", "", response_text)
+                response_text = response_text.strip()
+                
+            analysis = json.loads(response_text)
+            return analysis
+        except Exception as e:
+            print(f"Gemini API analysis failed: {e}. Falling back...")
+
+    # 2. Try OpenAI
+    if OPENAI_API_KEY:
+        try:
+            import openai
+            openai.api_key = OPENAI_API_KEY
+            response = openai.ChatCompletion.create(
+                model="gpt-3.5-turbo",
+                messages=[
+                    {"role": "system", "content": "You are a helpful JSON-producing wellness assistant."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.7
+            )
+            response_text = response.choices[0].message.content.strip()
+            if response_text.startswith("```"):
+                response_text = re.sub(r"^```(?:json)?\n?", "", response_text)
+                response_text = re.sub(r"\n?```$", "", response_text)
+                response_text = response_text.strip()
+            analysis = json.loads(response_text)
+            return analysis
+        except Exception as e:
+            print(f"OpenAI API analysis failed: {e}. Falling back to heuristics...")
+
+    # 3. Fallback Heuristics (Rule-based NLP)
+    return get_heuristic_analysis(text, category, client_mood_score)
+
+
+def get_heuristic_analysis(text: str, category: str, mood_score: int) -> dict:
+    """
+    Local backup NLP rule processing when API keys are not provided.
+    Evaluates key sentiments and keywords.
+    """
+    text_lower = text.lower()
+    
+    # Simple score adjustments based on keywords
+    negatives = ["stressed", "anxious", "sad", "angry", "tired", "exhausted", "burnout", "overwhelmed", "depressed", "struggling", "scared", "worried"]
+    positives = ["happy", "excited", "good", "great", "motivated", "accomplished", "proud", "calm", "relaxed", "peaceful", "better", "productive"]
+    
+    neg_count = sum(1 for word in negatives if word in text_lower)
+    pos_count = sum(1 for word in positives if word in text_lower)
+    
+    # Calculate indices
+    stress = min(10, max(0, 5 + neg_count - pos_count + (10 - mood_score) // 2))
+    anxiety = min(10, max(0, 4 + neg_count * 2 - pos_count))
+    burnout = min(10, max(0, 4 + neg_count - (pos_count if "tired" in text_lower or "exhausted" in text_lower else 0)))
+    happiness = min(10, max(0, mood_score - neg_count + pos_count))
+    motivation = min(10, max(0, mood_score + pos_count - neg_count))
+    productivity = min(10, max(0, 5 + pos_count - neg_count))
+    confidence = min(10, max(0, 5 + pos_count - neg_count))
+    
+    # Wellness score out of 100
+    wellness_score = int((happiness * 4 + motivation * 2 + productivity * 2 + (10 - stress) * 2) * 5)
+    wellness_score = min(100, max(0, wellness_score))
+    
+    # Customized text responses based on Category
+    if category == "Career & Job Stress":
+        analysis_text = "It sounds like job demands and workspace pressure are clouding your mental clarity. You are feeling structural overload, impacting your productivity and self-confidence."
+        advice = "Try setting clear workspace boundaries. Prioritize task lists over open-ended workloads, and ensure you step away from the screen for short, mindful breaks."
+        plan = [
+            "Decline or defer one non-essential task today to create margin.",
+            "Take a 10-minute quiet walk outside during lunch without checking notifications.",
+            "List your top 3 career achievements this month to rebuild workplace confidence."
+        ]
+    elif category == "Study Pressure":
+        analysis_text = "Academic targets and preparation stress appear to be piling up. You are experiencing study exhaustion which threatens your focus and cognitive retention."
+        advice = "Structure study intervals into digestible pieces. Work on managing expectations, and separate your personal self-worth from academic test scores."
+        plan = [
+            "Use the Pomodoro technique (25 min study, 5 min stretch) for your next task.",
+            "Clear your physical study desk of all non-essential clutter and tabs.",
+            "Spend 5 minutes listing study concepts you have successfully mastered."
+        ]
+    elif category == "Weight & Fitness":
+        analysis_text = "You are focused on physical wellness, but comparing your current body state or fitness routines with extreme expectations may be causing stress."
+        advice = "Focus on micro-habits rather than sudden overhauls. Real physical change starts with slow, consistent nutritional and exercise improvements."
+        plan = [
+            "Drink an extra glass of water before each meal today.",
+            "Do a 15-minute home stretch or bodyweight sequence.",
+            "Write down 3 things you love about what your body can currently achieve."
+        ]
+    elif category == "Anxiety & Stress":
+        analysis_text = "Your thoughts are currently racing, creating high emotional friction and anxiety. You are anticipating future issues, which drains your current energy reserves."
+        advice = "Re-anchor yourself in the present moment. Focus on what is directly controllable today, and let go of secondary concerns that are out of your hands."
+        plan = [
+            "Complete a 3-minute guided boxed breathing exercise (4s inhale, 4s hold, 4s exhale, 4s hold).",
+            "Identify 5 objects you can see and 4 objects you can touch around you right now.",
+            "Write down your worst-case worry, and objectively write a logical counter-argument for it."
+        ]
+    elif category == "Relationship Issues":
+        analysis_text = "Interpersonal conflicts or emotional distance appear to be occupying your mental space. Communicating expectations or boundary breaches seems challenging."
+        advice = "Active listening and expressing feelings using 'I' statements rather than accusatory phrasing will help resolve communication friction."
+        plan = [
+            "Draft a calm message expressing your needs using 'I feel...' statements.",
+            "Take 3 deep breaths before responding to any challenging conversation today.",
+            "List 2 qualities you appreciate about the person involved to balance perspectives."
+        ]
+    elif category == "Sleep Problems":
+        analysis_text = "Sleep disruptions are directly impacting your motivation, cognitive clarity, and emotional resiliency. An overactive mind at night seems to block recovery."
+        advice = "Establish a dedicated screen-free wind-down routine. Re-aligning your circadian rhythms requires structural sleep habits and limiting bedtime stimulation."
+        plan = [
+            "Turn off all digital screens (phone, laptop, TV) at least 45 minutes before sleeping.",
+            "Make your bedroom completely dark, cool, and quiet.",
+            "Do a brief mindfulness body scan in bed to release muscle tension."
+        ]
+    elif category == "Productivity Issues":
+        analysis_text = "You are struggling to maintain focus, leading to task deferral and subsequent guilt. Burnout or distraction is lowering your motivation."
+        advice = "Break large initiatives into micro-steps. Rebuilding momentum starts with achieving extremely small wins, reducing task friction."
+        plan = [
+            "Pick a single micro-task that takes under 5 minutes, and do it right now.",
+            "Mute social notifications and app indicators for the next 2 hours.",
+            "Establish a clear start-of-day checklist and cross off the first item."
+        ]
+    else:
+        analysis_text = f"Your reflection indicates mixed emotions. There are stressors affecting your wellness, but you display a strong desire to address them."
+        advice = "Acknowledge your current state without judgement. Wellness is a continuous journey of self-discovery, adjustment, and micro-adjustments."
+        plan = [
+            "Write down 3 things you are grateful for today.",
+            "Dedicate 15 minutes of uninterrupted time for a hobby or interest you love.",
+            "Reach out or text a friend or family member just to check in."
+        ]
+
+    return {
+        "mood_score": mood_score,
+        "wellness_score": wellness_score,
+        "stress_level": stress,
+        "anxiety_level": anxiety,
+        "happiness_level": happiness,
+        "motivation_level": motivation,
+        "burnout_risk": burnout,
+        "productivity_level": productivity,
+        "confidence_level": confidence,
+        "emotional_analysis": analysis_text,
+        "personalized_advice": advice,
+        "improvement_plan": plan
+    }
