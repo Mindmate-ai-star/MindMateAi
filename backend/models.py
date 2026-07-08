@@ -18,6 +18,38 @@ class User(Base):
     progress_logs = relationship("ProgressLog", back_populates="user", cascade="all, delete-orphan")
     recommendations = relationship("AIRecommendation", back_populates="user", cascade="all, delete-orphan")
     wellness_reports = relationship("WellnessReport", back_populates="user", cascade="all, delete-orphan")
+    health_records = relationship("DailyHealthRecord", back_populates="user", cascade="all, delete-orphan")
+    workouts = relationship("WorkoutHistory", back_populates="user", cascade="all, delete-orphan")
+
+class DailyHealthRecord(Base):
+    __tablename__ = "daily_health_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    date = Column(String, index=True, nullable=False)  # YYYY-MM-DD
+    weight = Column(Float, nullable=True)
+    water_ml = Column(Integer, default=0)
+    calories_consumed = Column(Integer, default=0)
+    exercise_minutes = Column(Integer, default=0)
+    sleep_hours = Column(Float, default=0.0)
+
+    user = relationship("User", back_populates="health_records")
+
+class WorkoutHistory(Base):
+    __tablename__ = "workout_history"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    date = Column(DateTime, default=datetime.utcnow)
+    exercise_name = Column(String, nullable=False)
+    duration_minutes = Column(Integer, default=0)
+    total_reps = Column(Integer, default=0)
+    correct_reps = Column(Integer, default=0)
+    accuracy_percentage = Column(Float, default=0.0)
+    calories_burned = Column(Integer, default=0)
+    average_form_score = Column(Float, default=0.0)
+    
+    user = relationship("User", back_populates="workouts")
 
 class JournalEntry(Base):
     __tablename__ = "journal_entries"

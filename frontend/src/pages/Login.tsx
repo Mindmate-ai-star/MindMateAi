@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Mail, Lock, AlertCircle, ArrowRight } from 'lucide-react';
+import { GoogleLogin as GoogleLoginButton } from '@react-oauth/google';
 import { api } from '../services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 
@@ -120,6 +121,34 @@ export const Login: React.FC = () => {
                   </>
                 )}
               </button>
+
+              <div className="relative flex items-center py-2">
+                <div className="flex-grow border-t border-slate-700"></div>
+                <span className="flex-shrink-0 mx-4 text-slate-500 text-xs">Or continue with</span>
+                <div className="flex-grow border-t border-slate-700"></div>
+              </div>
+
+              <div className="flex justify-center">
+                <GoogleLoginButton
+                  onSuccess={async (credentialResponse) => {
+                    try {
+                      if (credentialResponse.credential) {
+                        setLoading(true);
+                        const res = await api.googleAuth(credentialResponse.credential);
+                        localStorage.setItem('mindmate_token', res.access_token);
+                        navigate('/dashboard');
+                      }
+                    } catch (e: any) {
+                      setError(e.message || 'Google Login failed');
+                      setLoading(false);
+                    }
+                  }}
+                  onError={() => {
+                    setError('Google Login was unsuccessful');
+                  }}
+                  useOneTap
+                />
+              </div>
             </form>
 
             <div className="mt-6 text-center">

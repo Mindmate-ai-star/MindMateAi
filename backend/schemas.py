@@ -12,6 +12,9 @@ class UserLogin(BaseModel):
     username_or_email: str
     password: str
 
+class GoogleLogin(BaseModel):
+    credential: str
+
 class Token(BaseModel):
     access_token: str
     token_type: str
@@ -111,6 +114,44 @@ class ProgressLogResponse(BaseModel):
     user_id: int
     module_type: str
     metrics: Dict[str, Any]
+    date: datetime
+
+    class Config:
+        from_attributes = True
+
+# --- HEALTH & WORKOUT SCHEMAS ---
+class DailyHealthRecordUpdate(BaseModel):
+    date: str
+    weight: Optional[float] = None
+    water_ml: Optional[int] = None
+    calories_consumed: Optional[int] = None
+    exercise_minutes: Optional[int] = None
+    sleep_hours: Optional[float] = None
+
+class DailyHealthRecordResponse(BaseModel):
+    id: int
+    date: str
+    weight: Optional[float] = None
+    water_ml: int
+    calories_consumed: int
+    exercise_minutes: int
+    sleep_hours: float
+
+    class Config:
+        from_attributes = True
+
+class WorkoutHistoryCreate(BaseModel):
+    exercise_name: str
+    duration_minutes: int
+    total_reps: int
+    correct_reps: int
+    accuracy_percentage: float
+    calories_burned: int
+    average_form_score: float
+
+class WorkoutHistoryResponse(WorkoutHistoryCreate):
+    id: int
+    user_id: int
     date: datetime
 
     class Config:

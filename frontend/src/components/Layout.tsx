@@ -12,8 +12,12 @@ import {
   Compass, 
   Menu, 
   X,
-  Sparkles
+  Sparkles,
+  ClipboardList,
+  Bot,
+  Mic
 } from 'lucide-react';
+import { api } from '../services/api';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -27,12 +31,25 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [username, setUsername] = useState('User');
 
   useEffect(() => {
+    const token = localStorage.getItem('mindmate_token');
+    if (!token) {
+      navigate('/login');
+      return;
+    }
+
+    api.getMe().then(user => {
+      setUsername(user.username);
+    }).catch(err => {
+      localStorage.removeItem('mindmate_token');
+      navigate('/login');
+    });
+
     // Determine active theme
     const savedTheme = localStorage.getItem('mindmate_theme') as 'light' | 'dark' | null;
     const initialTheme = savedTheme || 'dark';
     setTheme(initialTheme);
     document.documentElement.classList.toggle('dark', initialTheme === 'dark');
-  }, []);
+  }, [navigate]);
 
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -50,6 +67,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
     { name: 'Reflection Journal', path: '/journal', icon: BookOpen },
     { name: 'Wellness Analytics', path: '/analytics', icon: BarChart3 },
+    { name: 'Mental Health Test', path: '/mental-health-test', icon: ClipboardList },
+    { name: 'AI Friend', path: '/ai-friend', icon: Bot },
+    { name: 'AI Talk', path: '/ai-talk', icon: Mic },
     { name: 'Onboarding', path: '/onboarding', icon: Compass },
   ];
 

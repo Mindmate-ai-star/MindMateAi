@@ -5,7 +5,11 @@ import Onboarding from './pages/Onboarding';
 import Dashboard from './pages/Dashboard';
 import Journal from './pages/Journal';
 import Analytics from './pages/Analytics';
-
+import Login from './pages/Login';
+import Register from './pages/Register';
+import MentalHealthTest from './pages/MentalHealthTest';
+import AIFriend from './pages/AIFriend';
+import AITalk from './pages/AITalk';
 // Category Modules imports
 import CareerStress from './pages/modules/CareerStress';
 import StudyPressure from './pages/modules/StudyPressure';
@@ -15,6 +19,8 @@ import Relationships from './pages/modules/Relationships';
 import SleepProblems from './pages/modules/SleepProblems';
 import Productivity from './pages/modules/Productivity';
 import OtherConcerns from './pages/modules/OtherConcerns';
+import AIExerciseCoach from './pages/modules/AIExerciseCoach';
+import WorkoutSession from './pages/modules/WorkoutSession';
 
 import Layout from './components/Layout';
 
@@ -60,6 +66,34 @@ function App() {
             </Layout>
           }
         />
+        <Route
+          path="/mental-health-test"
+          element={
+            <Layout>
+              <MentalHealthTest />
+            </Layout>
+          }
+        />
+        <Route
+          path="/ai-friend"
+          element={
+            <Layout>
+              <AIFriend />
+            </Layout>
+          }
+        />
+        <Route
+          path="/ai-talk"
+          element={
+            <Layout>
+              <AITalk />
+            </Layout>
+          }
+        />
+
+        {/* Auth Routes */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
         {/* Dedicated Category Modules */}
         <Route
@@ -123,6 +157,22 @@ function App() {
           element={
             <Layout>
               <OtherConcerns />
+            </Layout>
+          }
+        />
+        <Route
+          path="/modules/ai-coach"
+          element={
+            <Layout>
+              <AIExerciseCoach />
+            </Layout>
+          }
+        />
+        <Route
+          path="/workout/:exerciseId"
+          element={
+            <Layout>
+              <WorkoutSession />
             </Layout>
           }
         />

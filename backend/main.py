@@ -4,12 +4,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 from backend.database import engine, Base, get_db
 from backend.models import User, JournalEntry, MoodLog, Goal, ProgressLog, AIRecommendation, WellnessReport
 from backend.schemas import (
-    UserCreate, UserLogin, Token, UserResponse,
+    UserCreate, UserLogin, GoogleLogin, Token, UserResponse,
     JournalCreate, JournalResponse, MoodLogCreate, MoodLogResponse,
     GoalCreate, GoalUpdate, GoalResponse, ProgressLogCreate, ProgressLogResponse,
     AIRecommendationResponse, DashboardSummary, WellnessReportResponse
@@ -113,6 +113,73 @@ def login_form(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = D
         
     access_token = create_access_token(data={"sub": user.username})
     return {"access_token": access_token, "token_type": "bearer"}
+
+from google.oauth2 import id_token
+from google.auth.transport import requests as google_requests
+import random
+import string
+
+@app.post("/api/auth/google", response_model=Token)
+def google_auth(login_in: GoogleLogin, db: Session = Depends(get_db)):
+    try:
+        from google.auth import jwt
+        unverified_claims = jwt.decode(login_in.credential, verify=False)
+        audience = unverified_claims.get("aud")
+
+        # Verify the token with Google
+        # In a real app, you would pass the CLIENT_ID here to ensure it's meant for your app
+        idinfo = id_token.verify_oauth2_token(
+            login_in.credential, 
+            google_requests.Request(),
+            audience=audience
+        )
+        email = idinfo['email']
+        name = idinfo.get('name', '')
+        
+        # Check if user exists
+        user = db.query(User).filter(User.email == email).first()
+        
+        if not user:
+            # Create a new user automatically
+            base_username = name.replace(" ", "").lower()
+            if not base_username:
+                base_username = email.split("@")[0]
+                
+            username = base_username
+            counter = 1
+            while db.query(User).filter(User.username == username).first():
+                username = f"{base_username}{counter}"
+                counter += 1
+                
+            # Create a random password for Google-auth users
+            random_pwd = ''.join(random.choices(string.ascii_letters + string.digits, k=16))
+            hashed_pwd = get_password_hash(random_pwd)
+            
+            user = User(
+                username=username,
+                email=email,
+                hashed_password=hashed_pwd
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+            
+            # Create default startup AI recommendations
+            default_recs = [
+                ("Anxiety & Stress", "Complete a 3-minute box breathing exercise to stabilize heart rate volatility.", "high"),
+                ("Sleep Problems", "Maintain circadian alignment by turning off all screens 45 minutes before sleep.", "high")
+            ]
+            for cat, text, prio in default_recs:
+                rec = AIRecommendation(user_id=user.id, category=cat, content=text, priority=prio, completed=False)
+                db.add(rec)
+            db.commit()
+            
+        # Issue internal token
+        access_token = create_access_token(data={"sub": user.username})
+        return {"access_token": access_token, "token_type": "bearer"}
+        
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid Google token")
 
 @app.get("/api/auth/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)):
@@ -285,6 +352,84 @@ def get_module_metrics(module_type: str, current_user: User = Depends(get_curren
         ProgressLog.user_id == current_user.id,
         ProgressLog.module_type == module_type
     ).order_by(ProgressLog.date.desc()).limit(30).all()
+
+
+from backend.models import DailyHealthRecord, WorkoutHistory
+from backend.schemas import DailyHealthRecordUpdate, DailyHealthRecordResponse, WorkoutHistoryCreate, WorkoutHistoryResponse
+
+# --- HEALTH RECORDS ---
+@app.put("/api/health-records", response_model=DailyHealthRecordResponse)
+def update_health_record(record_in: DailyHealthRecordUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    record = db.query(DailyHealthRecord).filter(
+        DailyHealthRecord.user_id == current_user.id,
+        DailyHealthRecord.date == record_in.date
+    ).first()
+
+    if not record:
+        record = DailyHealthRecord(user_id=current_user.id, date=record_in.date)
+        db.add(record)
+    
+    if record_in.weight is not None: record.weight = record_in.weight
+    if record_in.water_ml is not None: record.water_ml = record_in.water_ml
+    if record_in.calories_consumed is not None: record.calories_consumed = record_in.calories_consumed
+    if record_in.exercise_minutes is not None: record.exercise_minutes = record_in.exercise_minutes
+    if record_in.sleep_hours is not None: record.sleep_hours = record_in.sleep_hours
+
+    db.commit()
+    db.refresh(record)
+    return record
+
+@app.get("/api/health-records", response_model=List[DailyHealthRecordResponse])
+def get_health_records(days: int = 7, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    cutoff = datetime.utcnow() - timedelta(days=days)
+    cutoff_str = cutoff.strftime('%Y-%m-%d')
+    return db.query(DailyHealthRecord).filter(
+        DailyHealthRecord.user_id == current_user.id,
+        DailyHealthRecord.date >= cutoff_str
+    ).order_by(DailyHealthRecord.date.asc()).all()
+
+# --- WORKOUT HISTORY ---
+@app.post("/api/workouts", response_model=WorkoutHistoryResponse)
+def create_workout(workout_in: WorkoutHistoryCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    workout = WorkoutHistory(
+        user_id=current_user.id,
+        exercise_name=workout_in.exercise_name,
+        duration_minutes=workout_in.duration_minutes,
+        total_reps=workout_in.total_reps,
+        correct_reps=workout_in.correct_reps,
+        accuracy_percentage=workout_in.accuracy_percentage,
+        calories_burned=workout_in.calories_burned,
+        average_form_score=workout_in.average_form_score,
+        date=datetime.utcnow()
+    )
+    db.add(workout)
+    
+    # Also update today's health record for exercise minutes and calories
+    today_str = datetime.utcnow().strftime('%Y-%m-%d')
+    record = db.query(DailyHealthRecord).filter(
+        DailyHealthRecord.user_id == current_user.id,
+        DailyHealthRecord.date == today_str
+    ).first()
+    
+    if not record:
+        record = DailyHealthRecord(user_id=current_user.id, date=today_str)
+        db.add(record)
+    
+    record.exercise_minutes += workout_in.duration_minutes
+    # Optional: could also add workout_in.calories_burned to a generic 'calories_burned' field if we had one
+    
+    db.commit()
+    db.refresh(workout)
+    return workout
+
+@app.get("/api/workouts/today", response_model=Optional[WorkoutHistoryResponse])
+def get_today_workout(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    workout = db.query(WorkoutHistory).filter(
+        WorkoutHistory.user_id == current_user.id,
+        WorkoutHistory.date >= today_start
+    ).order_by(WorkoutHistory.date.desc()).first()
+    return workout
 
 
 # --- AI RECOMMENDATIONS FEED ---

@@ -24,6 +24,12 @@ export const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   
+  // Health Records Chart State
+  const [healthData, setHealthData] = useState<any[]>([]);
+  const [timeRange, setTimeRange] = useState<number>(7);
+  const [activeMetric, setActiveMetric] = useState<'water_ml' | 'calories_consumed' | 'exercise_minutes' | 'weight' | 'sleep_hours'>('water_ml');
+  const [todayWorkout, setTodayWorkout] = useState<any | null>(null);
+  
   // Mood Logger fields
   const [quickScore, setQuickScore] = useState(7);
   const [quickStress, setQuickStress] = useState(3);
@@ -35,6 +41,12 @@ export const Dashboard: React.FC = () => {
     try {
       const summary = await api.getDashboardSummary();
       setData(summary);
+      
+      const records = await api.getHealthRecords(timeRange);
+      setHealthData(records);
+
+      const workout = await api.getTodayWorkout();
+      setTodayWorkout(workout);
     } catch (err: any) {
       setError(err.message || 'Failed to load dashboard metrics.');
     } finally {
@@ -44,7 +56,7 @@ export const Dashboard: React.FC = () => {
 
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+  }, [timeRange]);
 
   const handleQuickMoodLog = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -228,37 +240,94 @@ export const Dashboard: React.FC = () => {
         <div className="lg:col-span-2 space-y-6">
           {/* Chart Card */}
           <Card className="bg-slate-900/10 border-slate-800/40">
-            <CardHeader className="pb-2">
+            <CardHeader className="pb-2 flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-lg font-extrabold">Weekly Mood Index</CardTitle>
+                <CardTitle className="text-lg font-extrabold">Health Progress Log</CardTitle>
                 <CardDescription className="text-xs">
-                  Semantics trends extracted from daily diary inputs.
+                  Long-term tracking of key physical and emotional metrics.
                 </CardDescription>
               </div>
+              <div className="flex space-x-2">
+                {[7, 30, 90].map((days) => (
+                  <button
+                    key={days}
+                    onClick={() => setTimeRange(days)}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${
+                      timeRange === days ? 'bg-primary text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {days}D
+                  </button>
+                ))}
+              </div>
             </CardHeader>
-            <CardContent className="h-64 p-4">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data?.weekly_mood_trend || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorMood" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#6366F1" stopOpacity={0.4}/>
-                      <stop offset="95%" stopColor="#6366F1" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="name" stroke="#94A3B8" fontSize={11} tickLine={false} />
-                  <YAxis domain={[0, 10]} stroke="#94A3B8" fontSize={11} tickLine={false} />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: 'rgba(15, 23, 42, 0.95)', 
-                      borderColor: '#334155',
-                      borderRadius: '12px',
-                      color: '#fff',
-                      fontSize: '12px'
-                    }} 
-                  />
-                  <Area type="monotone" dataKey="mood" stroke="#6366F1" strokeWidth={2.5} fillOpacity={1} fill="url(#colorMood)" />
-                </AreaChart>
-              </ResponsiveContainer>
+            <CardContent className="space-y-4 p-4">
+              <div className="flex flex-wrap gap-2 pb-2">
+                {[
+                  { id: 'water_ml', label: 'Water (ml)' },
+                  { id: 'calories_consumed', label: 'Calories' },
+                  { id: 'exercise_minutes', label: 'Exercise (min)' },
+                  { id: 'weight', label: 'Weight (kg)' },
+                  { id: 'sleep_hours', label: 'Sleep (hrs)' }
+                ].map(metric => (
+                  <button
+                    key={metric.id}
+                    onClick={() => setActiveMetric(metric.id as any)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                      activeMetric === metric.id 
+                        ? 'border-primary/50 bg-primary/20 text-white' 
+                        : 'border-slate-800 bg-transparent text-slate-400 hover:bg-slate-900'
+                    }`}
+                  >
+                    {metric.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={healthData.length > 0 ? healthData : data?.weekly_mood_trend || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorMetric" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#14B8A6" stopOpacity={0.4}/>
+                        <stop offset="95%" stopColor="#14B8A6" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <XAxis 
+                      dataKey={healthData.length > 0 ? "date" : "name"} 
+                      stroke="#94A3B8" 
+                      fontSize={11} 
+                      tickLine={false} 
+                      tickFormatter={(val) => {
+                        if (!val) return '';
+                        if (val.includes('-')) {
+                          const parts = val.split('-');
+                          return `${parts[1]}/${parts[2]}`;
+                        }
+                        return val;
+                      }}
+                    />
+                    <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'rgba(15, 23, 42, 0.95)', 
+                        borderColor: '#334155',
+                        borderRadius: '12px',
+                        color: '#fff',
+                        fontSize: '12px'
+                      }} 
+                    />
+                    <Area 
+                      type="monotone" 
+                      dataKey={healthData.length > 0 ? activeMetric : "mood"} 
+                      stroke="#14B8A6" 
+                      strokeWidth={2.5} 
+                      fillOpacity={1} 
+                      fill="url(#colorMetric)" 
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </CardContent>
           </Card>
 
@@ -303,6 +372,48 @@ export const Dashboard: React.FC = () => {
               ) : (
                 <div className="py-6 text-center text-xs text-muted-dark">
                   No active recommendations. Keep logging details to receive suggestions!
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Today's Workout Integration */}
+          <Card className="bg-slate-900/10 border-slate-800/40">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg font-extrabold flex items-center space-x-2">
+                <Activity className="w-5 h-5 text-accent" />
+                <span>Today's Workout</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-6 pt-0 space-y-4">
+              {todayWorkout ? (
+                <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/40">
+                  <div className="flex justify-between items-center mb-4 border-b border-slate-800/60 pb-3">
+                    <span className="font-bold text-white text-lg uppercase tracking-wide">{todayWorkout.exercise_name.replace('_', ' ')}</span>
+                    <span className="text-xs px-2 py-1 rounded bg-green-500/20 text-green-400 font-bold">Completed</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <span className="text-[10px] text-slate-400 font-semibold block uppercase">Reps</span>
+                      <span className="font-bold text-white text-base">{todayWorkout.total_reps} ({todayWorkout.correct_reps} correct)</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 font-semibold block uppercase">Accuracy</span>
+                      <span className="font-bold text-accent text-base">{todayWorkout.accuracy_percentage}%</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 font-semibold block uppercase">Duration</span>
+                      <span className="font-bold text-white text-base">{todayWorkout.duration_minutes} min</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 font-semibold block uppercase">Calories</span>
+                      <span className="font-bold text-white text-base">{todayWorkout.calories_burned} kcal</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="py-6 text-center text-xs text-muted-dark">
+                  No AI workouts logged today. Let's get moving!
                 </div>
               )}
             </CardContent>

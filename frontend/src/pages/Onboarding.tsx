@@ -12,9 +12,9 @@ import {
   Sparkles,
   ChevronRight
 } from 'lucide-react';
-import SplineRobot from '../components/ui/splite';
+import { SplineScene as SplineRobot } from '../components/ui/splite';
 import { Card, CardContent } from '../components/ui/card';
-import Spotlight from '../components/ui/spotlight';
+import { Spotlight } from '../components/ui/spotlight';
 
 export const Onboarding: React.FC = () => {
   const navigate = useNavigate();
@@ -125,11 +125,10 @@ export const Onboarding: React.FC = () => {
           {categories.map((cat, idx) => {
             const Icon = cat.icon;
             return (
-              <Spotlight key={cat.id} glowColor={cat.color}>
+              <div key={cat.id} className="relative group">
                 <Card
                   onClick={() => handleCategorySelect(cat.path)}
                   className="cursor-pointer bg-slate-900/40 border-slate-800/80 hover:border-slate-700/80 transition-all h-full"
-                  hoverEffect={true}
                 >
                   <CardContent className="p-5 flex items-start space-x-4 h-full relative group">
                     <div className="p-3 rounded-xl bg-slate-850 border border-slate-800 flex items-center justify-center shrink-0">
@@ -148,7 +147,7 @@ export const Onboarding: React.FC = () => {
                     </div>
                   </CardContent>
                 </Card>
-              </Spotlight>
+              </div>
             );
           })}
         </motion.div>
@@ -165,7 +164,7 @@ export const Onboarding: React.FC = () => {
           </div>
 
           <div className="w-full h-[550px] relative">
-            <SplineRobot />
+            <SplineRobot scene="https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode" />
           </div>
 
           <div className="text-center px-8 max-w-sm">

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Activity, Droplet, Plus, Sparkles, Flame } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Activity, Droplet, Plus, Minus, Sparkles, Flame } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '../../services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 
@@ -9,9 +10,49 @@ export const Fitness: React.FC = () => {
   const [workoutType, setWorkoutType] = useState('Home Yoga / Stretching');
   const [duration, setDuration] = useState(30); // in minutes
   const [logging, setLogging] = useState(false);
+  const isFirstRender = useRef(true);
+
+  // Auto-save Water Intake and Calories
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      
+      // Fetch today's health record
+      const fetchToday = async () => {
+        try {
+          const records = await api.getHealthRecords(1);
+          if (records && records.length > 0) {
+            const todayRecord = records[records.length - 1];
+            if (todayRecord.water_ml > 0) {
+              setWaterGlasses(Math.floor(todayRecord.water_ml / 250));
+            }
+            if (todayRecord.calories_consumed > 0) {
+              setCalories(todayRecord.calories_consumed);
+            }
+          }
+        } catch (e) {}
+      };
+      fetchToday();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      const today = new Date().toISOString().split('T')[0];
+      api.updateHealthRecord(today, {
+        water_ml: waterGlasses * 250,
+        calories_consumed: calories
+      }).catch(console.error);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [waterGlasses, calories]);
 
   const handleAddWater = () => {
     setWaterGlasses(prev => prev + 1);
+  };
+
+  const handleRemoveWater = () => {
+    setWaterGlasses(prev => (prev > 0 ? prev - 1 : 0));
   };
 
   const handleLogFitness = async () => {
@@ -81,9 +122,12 @@ export const Fitness: React.FC = () => {
               {/* Visual representation of cups */}
               <div className="flex flex-wrap justify-center gap-1.5 py-2">
                 {Array.from({ length: 8 }).map((_, idx) => (
-                  <div 
+                  <motion.div 
                     key={idx} 
-                    className={`w-6 h-9 rounded-b-md border transition-all ${
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                    className={`w-6 h-9 rounded-b-md border transition-all duration-300 ${
                       idx < waterGlasses 
                         ? 'bg-teal-500/20 border-teal-400 text-teal-400' 
                         : 'border-slate-800 bg-slate-950/20'
@@ -92,13 +136,43 @@ export const Fitness: React.FC = () => {
                 ))}
               </div>
 
-              <button
-                onClick={handleAddWater}
-                className="px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-bold text-xs flex items-center space-x-1.5 shadow-md shadow-teal-500/10"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Drink +250ml</span>
-              </button>
+              <div className="flex space-x-3 w-full max-w-[250px] justify-center">
+                <button
+                  onClick={handleRemoveWater}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center shadow-md border border-slate-700 transition-colors"
+                >
+                  <Minus className="w-4 h-4 mr-1" />
+                  <span>Remove</span>
+                </button>
+                <button
+                  onClick={handleAddWater}
+                  className="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-bold text-xs flex items-center justify-center shadow-md shadow-teal-500/20 border border-teal-500 transition-colors"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  <span>Drink +250ml</span>
+                </button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* AI EXERCISE COACH LINK */}
+          <Card 
+            className="bg-gradient-to-br from-slate-900/40 to-slate-950/40 border-slate-800/60 cursor-pointer hover:border-primary/50 transition-colors"
+            onClick={() => window.location.href = '/modules/ai-coach'}
+          >
+            <CardContent className="p-6 flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center space-x-2">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  <span>AI Exercise Coach</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  Start a workout with real-time camera posture tracking and rep counting.
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center">
+                <Activity className="w-5 h-5 text-primary" />
+              </div>
             </CardContent>
           </Card>
 

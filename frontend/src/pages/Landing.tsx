@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { useGoogleOneTapLogin } from '@react-oauth/google';
+import { api } from '../services/api';
 import { 
   Heart, BookOpen, 
   Brain, 
@@ -20,8 +22,32 @@ import { Card, CardContent } from '../components/ui/card';
 export const Landing: React.FC = () => {
   const navigate = useNavigate();
 
+  // Try Auto-Login with Google One Tap
+  useGoogleOneTapLogin({
+    onSuccess: async (credentialResponse) => {
+      try {
+        if (credentialResponse.credential) {
+          const res = await api.googleAuth(credentialResponse.credential);
+          localStorage.setItem('mindmate_token', res.access_token);
+          navigate('/dashboard');
+        }
+      } catch (e) {
+        console.error('Google auto login failed:', e);
+      }
+    },
+    onError: () => {
+      console.log('Google One Tap error or closed');
+    },
+    auto_select: true // attempts automatic selection if possible
+  });
+
   const handleGetStarted = () => {
-    navigate('/onboarding');
+    const token = localStorage.getItem('mindmate_token');
+    if (token) {
+      navigate('/onboarding');
+    } else {
+      navigate('/register');
+    }
   };
 
   const navLinks = [
@@ -63,10 +89,10 @@ export const Landing: React.FC = () => {
 
         <div className="flex items-center space-x-4">
           <button 
-            onClick={() => navigate('/dashboard')}
+            onClick={() => navigate('/login')}
             className="text-sm font-semibold text-slate-300 hover:text-white transition-colors"
           >
-            Dashboard
+            Log In
           </button>
           <button
             onClick={handleGetStarted}
@@ -181,7 +207,6 @@ export const Landing: React.FC = () => {
                 <Card 
                   key={index}
                   className="bg-slate-900/40 border-slate-800/60 flex flex-col justify-between"
-                  hoverEffect={true}
                 >
                   <CardContent className="p-6 space-y-4">
                     <div className="w-10 h-10 rounded-lg bg-gradient-to-tr from-primary/20 to-accent/20 flex items-center justify-center">

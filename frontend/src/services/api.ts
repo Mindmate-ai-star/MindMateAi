@@ -67,6 +67,29 @@ export interface AIRecommendationResponse {
   created_at: string;
 }
 
+export interface DailyHealthRecordResponse {
+  id: number;
+  date: string;
+  weight?: number;
+  water_ml: number;
+  calories_consumed: number;
+  exercise_minutes: number;
+  sleep_hours: number;
+}
+
+export interface WorkoutHistoryResponse {
+  id: number;
+  user_id: number;
+  date: string;
+  exercise_name: string;
+  duration_minutes: number;
+  total_reps: number;
+  correct_reps: number;
+  accuracy_percentage: number;
+  calories_burned: number;
+  average_form_score: number;
+}
+
 export interface DashboardSummary {
   wellness_score: number;
   predicted_wellness_score: number;
@@ -143,6 +166,37 @@ export const api = {
 
   async getMe(): Promise<UserResponse> {
     return request<UserResponse>('/api/auth/me');
+  },
+
+  async googleAuth(credential: string): Promise<{ access_token: string; token_type: string }> {
+    return request<{ access_token: string; token_type: string }>('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+  },
+
+  // Health Records API
+  async updateHealthRecord(date: string, data: Partial<DailyHealthRecordResponse>): Promise<DailyHealthRecordResponse> {
+    return request<DailyHealthRecordResponse>('/api/health-records', {
+      method: 'PUT',
+      body: JSON.stringify({ date, ...data }),
+    });
+  },
+
+  async getHealthRecords(days: number = 7): Promise<DailyHealthRecordResponse[]> {
+    return request<DailyHealthRecordResponse[]>(`/api/health-records?days=${days}`);
+  },
+
+  // Workout History API
+  async createWorkout(data: Omit<WorkoutHistoryResponse, 'id' | 'user_id' | 'date'>): Promise<WorkoutHistoryResponse> {
+    return request<WorkoutHistoryResponse>('/api/workouts', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async getTodayWorkout(): Promise<WorkoutHistoryResponse | null> {
+    return request<WorkoutHistoryResponse | null>('/api/workouts/today');
   },
 
   // Journal API
