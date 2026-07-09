@@ -11,6 +11,7 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+    personality_mode = Column(String, default="Friendly Friend", nullable=False)
 
     journals = relationship("JournalEntry", back_populates="user", cascade="all, delete-orphan")
     mood_logs = relationship("MoodLog", back_populates="user", cascade="all, delete-orphan")

@@ -117,6 +117,121 @@ def analyze_journal_entry(text: str, category: str, client_mood_score: int) -> d
     return get_heuristic_analysis(text, category, client_mood_score)
 
 
+CRISIS_KEYWORDS = [
+    'suicide', 'self harm', 'kill myself', 'i want to die',
+    'nobody needs me', 'life is meaningless', 'end my life',
+    'want to end it', 'no reason to live', 'hurting myself'
+]
+
+EMOTION_KEYWORDS = {
+    'sadness': ['sad', 'depressed', 'hopeless', 'crying', 'lonely', 'miserable', 'heartbroken'],
+    'anxiety': ['anxious', 'worried', 'nervous', 'scared', 'fear', 'panic', 'stressed', 'overwhelmed'],
+    'anger': ['angry', 'furious', 'annoyed', 'frustrated', 'mad', 'irritated', 'rage'],
+    'joy': ['happy', 'great', 'amazing', 'excited', 'wonderful', 'fantastic', 'joyful', 'grateful'],
+    'neutral': []
+}
+
+INTENT_KEYWORDS = {
+    'venting': ['feel', 'feeling', 'cant stop', 'been struggling', 'having a hard time'],
+    'advice_seeking': ['what should', 'how do i', 'what can i do', 'any tips', 'help me'],
+    'support_seeking': ['need someone', 'just want', 'feel alone', 'nobody understands'],
+    'general': []
+}
+
+
+def detect_crisis(text: str) -> bool:
+    text_lower = text.lower()
+    return any(kw in text_lower for kw in CRISIS_KEYWORDS)
+
+
+def analyze_emotion_text(text: str) -> str:
+    text_lower = text.lower()
+    for emotion, keywords in EMOTION_KEYWORDS.items():
+        if any(kw in text_lower for kw in keywords):
+            return emotion
+    return 'neutral'
+
+
+def analyze_intent(text: str) -> str:
+    text_lower = text.lower()
+    for intent, keywords in INTENT_KEYWORDS.items():
+        if any(kw in text_lower for kw in keywords):
+            return intent
+    return 'general'
+
+
+def generate_chat_response(message: str, personality_mode: str = "Friendly Friend") -> dict:
+    """
+    Generates an empathetic AI chat response given a user message and personality mode.
+    Returns a dict with reply, emotion, intent, and isCrisis.
+    """
+    is_crisis = detect_crisis(message)
+    emotion = analyze_emotion_text(message)
+    intent = analyze_intent(message)
+
+    if is_crisis:
+        return {
+            "reply": "I'm so sorry you're feeling this way. Please know that you are not alone and there is help available. Please consider reaching out to a trusted person or calling a helpline. You matter deeply, and support is available right now.",
+            "emotion": "sadness",
+            "intent": "support_seeking",
+            "isCrisis": True,
+            "languageDetected": "en"
+        }
+
+    personality_prompts = {
+        "Friendly Friend": "You are a warm, supportive, and caring AI friend. Respond with empathy and genuine care, like a close friend would. Keep responses conversational, uplifting, and concise (2-4 sentences).",
+        "Strict Mentor": "You are a direct, honest, and experienced mentor. Give grounded, practical, and sometimes tough-love advice. Keep responses clear, direct, and actionable (2-4 sentences).",
+        "Motivational Coach": "You are an energetic and positive motivational coach. Inspire and push the person with enthusiasm and positivity. Keep responses uplifting and action-oriented (2-4 sentences).",
+        "Calm Listener": "You are a gentle, calm, and thoughtful listener. Be patient, non-judgmental, and deeply empathetic. Keep responses soft, peaceful, and reflective (2-4 sentences).",
+    }
+    system_prompt = personality_prompts.get(personality_mode, personality_prompts["Friendly Friend"])
+
+    # 1. Try Groq first (fastest)
+    if GROQ_API_KEY:
+        try:
+            import groq
+            client = groq.Groq(api_key=GROQ_API_KEY)
+            response = client.chat.completions.create(
+                model="llama3-8b-8192",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": message}
+                ],
+                temperature=0.8,
+                max_tokens=200
+            )
+            reply = response.choices[0].message.content.strip()
+            return {"reply": reply, "emotion": emotion, "intent": intent, "isCrisis": False, "languageDetected": "en"}
+        except Exception as e:
+            print(f"Groq chat failed: {e}. Falling back...")
+
+    # 2. Try Gemini
+    if GEMINI_API_KEY:
+        try:
+            import google.generativeai as genai
+            model = genai.GenerativeModel(
+                "gemini-1.5-flash",
+                system_instruction=system_prompt
+            )
+            response = model.generate_content(message)
+            reply = response.text.strip()
+            return {"reply": reply, "emotion": emotion, "intent": intent, "isCrisis": False, "languageDetected": "en"}
+        except Exception as e:
+            print(f"Gemini chat failed: {e}. Falling back...")
+
+    # 3. Keyword-based fallback responses
+    fallback_responses = {
+        "sadness": "I can hear that you're going through something really tough right now. It's okay to feel this way, and I'm here with you. Would you like to talk more about what's been weighing on your heart?",
+        "anxiety": "It sounds like things feel overwhelming right now. Take a slow, deep breath with me. You're not alone in this — let's work through it together one small step at a time.",
+        "anger": "I can sense a lot of frustration in what you're sharing. Those feelings are completely valid. Let's take a moment and talk through what triggered this — I'm here to listen without judgment.",
+        "joy": "It's wonderful to hear you're feeling good! That energy is contagious! What's been making things feel so positive for you lately?",
+        "neutral": "Thank you for sharing that with me. I'm fully here and listening. Tell me more — what's really on your mind today?"
+    }
+    reply = fallback_responses.get(emotion, fallback_responses["neutral"])
+    return {"reply": reply, "emotion": emotion, "intent": intent, "isCrisis": False, "languageDetected": "en"}
+
+
+
 def get_heuristic_analysis(text: str, category: str, mood_score: int) -> dict:
     """
     Local backup NLP rule processing when API keys are not provided.

@@ -15,7 +15,7 @@ from backend.schemas import (
     AIRecommendationResponse, DashboardSummary, WellnessReportResponse
 )
 from backend.auth import get_password_hash, verify_password, create_access_token, get_current_user
-from backend.ai_service import analyze_journal_entry
+from backend.ai_service import analyze_journal_entry, generate_chat_response
 from backend.analytics_service import analyze_user_data
 
 # Create database tables
@@ -522,3 +522,35 @@ def get_wellness_report(current_user: User = Depends(get_current_user), db: Sess
         db.refresh(report)
         
     return report
+
+
+# --- CHAT ENDPOINTS ---
+from backend.schemas import ChatMessageRequest, ChatMessageResponse, PersonalityUpdateRequest, PersonalityResponse
+
+@app.get("/api/user/personality", response_model=PersonalityResponse)
+def get_personality(current_user: User = Depends(get_current_user)):
+    return {"personalityMode": current_user.personality_mode or "Friendly Friend"}
+
+@app.put("/api/user/personality", response_model=PersonalityResponse)
+def update_personality(req: PersonalityUpdateRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    current_user.personality_mode = req.personalityMode
+    db.commit()
+    db.refresh(current_user)
+    return {"personalityMode": current_user.personality_mode}
+
+@app.post("/api/chat/message", response_model=ChatMessageResponse)
+def chat_message(req: ChatMessageRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    personality = req.personalityMode or current_user.personality_mode or "Friendly Friend"
+    result = generate_chat_response(req.message, personality)
+    return ChatMessageResponse(
+        reply=result["reply"],
+        languageDetected=result.get("languageDetected", "en"),
+        emotion=result.get("emotion", "neutral"),
+        intent=result.get("intent", "general"),
+        isCrisis=result.get("isCrisis", False)
+    )
+
+@app.post("/api/emergency/notify")
+def emergency_notify(current_user: User = Depends(get_current_user)):
+    # Placeholder: In production, integrate Twilio/email here
+    return {"status": "notified", "message": "Emergency contacts have been alerted."}

@@ -194,3 +194,22 @@ class DashboardSummary(BaseModel):
     active_goals: List[GoalResponse]
     recommendations: List[AIRecommendationResponse]
     weekly_mood_trend: List[Dict[str, Any]]  # [{"date": "Mon", "mood": 7}]
+
+# --- CHAT SCHEMAS ---
+class ChatMessageRequest(BaseModel):
+    message: str
+    personalityMode: Optional[str] = "Friendly Friend"
+
+class ChatMessageResponse(BaseModel):
+    reply: str
+    languageDetected: str = "en"
+    emotion: str = "neutral"
+    intent: str = "general"
+    isCrisis: bool = False
+
+class PersonalityUpdateRequest(BaseModel):
+    personalityMode: str
+
+class PersonalityResponse(BaseModel):
+    personalityMode: str
+

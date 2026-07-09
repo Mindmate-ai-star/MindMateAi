@@ -74,7 +74,9 @@ const AIFriend = () => {
 
   useEffect(() => {
     // Fetch user's personality mode preference
-    axios.get('http://localhost:5000/api/user/personality', { headers: { 'user-id': '1' } })
+    const token = localStorage.getItem('mindmate_token');
+    const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+    axios.get('http://localhost:8000/api/user/personality', { headers: authHeaders })
       .then(res => {
         if (res.data?.personalityMode) {
           setPersonalityMode(res.data.personalityMode);
@@ -108,8 +110,10 @@ const AIFriend = () => {
   const handlePersonalityChange = async (mode: string) => {
     setPersonalityMode(mode);
     try {
-      await axios.put('http://localhost:5000/api/user/personality', { personalityMode: mode }, {
-        headers: { 'user-id': '1' }
+      const token = localStorage.getItem('mindmate_token');
+      const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+      await axios.put('http://localhost:8000/api/user/personality', { personalityMode: mode }, {
+        headers: authHeaders
       });
     } catch (e) {
       console.error("Could not update personality mode", e);
@@ -147,11 +151,13 @@ const AIFriend = () => {
     setIsLoading(true);
 
     try {
-      const res = await axios.post('http://localhost:5000/api/chat/message', { 
+      const token = localStorage.getItem('mindmate_token');
+      const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await axios.post('http://localhost:8000/api/chat/message', { 
         message: userMsg.content,
-        personalityMode // Fallback parameter in case API needs it directly
+        personalityMode
       }, {
-        headers: { 'user-id': '1' }
+        headers: authHeaders
       });
       
       const { reply, emotion, intent, isCrisis, languageDetected } = res.data;
@@ -188,11 +194,10 @@ const AIFriend = () => {
   const notifyEmergencyContacts = async () => {
     setIsLoading(true);
     try {
-      await axios.post('http://localhost:5000/api/emergency/notify', {
-        message: "User indicated distress via AI Friend chat.",
-        riskLevel: "High"
-      }, {
-        headers: { 'user-id': '1' }
+      const token = localStorage.getItem('mindmate_token');
+      const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+      await axios.post('http://localhost:8000/api/emergency/notify', {}, {
+        headers: authHeaders
       });
       setCrisisNotified(true);
       setCrisisStep(3);
