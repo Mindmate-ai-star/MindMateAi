@@ -9,7 +9,9 @@ services:
       - key: DATABASE_URL
         value: "cockroachdb://Shivambhela:ptagl40Gisk_zUC6YIshDg@mindmate123-28902.j77.aws-ap-south-1.cockroachlabs.cloud:26257/defaultdb?sslmode=verify-full&sslrootcert=/opt/render/project/src/backend/root.crt"
       - key: GEMINI_API_KEY
-        sync: false # You must set this manually in the Render Dashboard
+        sync: false # You must set this manually in the Render Dashboard if using Gemini
+      - key: GROQ_API_KEY
+        sync: false # Set this manually for Groq
       - key: JWT_SECRET
         generateValue: true
 

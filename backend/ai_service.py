@@ -1,7 +1,7 @@
 import json
 import re
 import random
-from backend.config import GEMINI_API_KEY, OPENAI_API_KEY
+from backend.config import GEMINI_API_KEY, OPENAI_API_KEY, GROQ_API_KEY
 
 # Configure Gemini
 if GEMINI_API_KEY:
@@ -67,7 +67,30 @@ def analyze_journal_entry(text: str, category: str, client_mood_score: int) -> d
         except Exception as e:
             print(f"Gemini API analysis failed: {e}. Falling back...")
 
-    # 2. Try OpenAI
+    # 2. Try Groq
+    if GROQ_API_KEY:
+        try:
+            import groq
+            client = groq.Groq(api_key=GROQ_API_KEY)
+            response = client.chat.completions.create(
+                model="llama3-8b-8192",
+                messages=[
+                    {"role": "system", "content": "You are a helpful JSON-producing wellness assistant."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.7
+            )
+            response_text = response.choices[0].message.content.strip()
+            if response_text.startswith("```"):
+                response_text = re.sub(r"^```(?:json)?\n?", "", response_text)
+                response_text = re.sub(r"\n?```$", "", response_text)
+                response_text = response_text.strip()
+            analysis = json.loads(response_text)
+            return analysis
+        except Exception as e:
+            print(f"Groq API analysis failed: {e}. Falling back...")
+
+    # 3. Try OpenAI
     if OPENAI_API_KEY:
         try:
             import openai
