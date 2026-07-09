@@ -21,6 +21,18 @@ from backend.analytics_service import analyze_user_data
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
+# Auto-migrate: add any new columns that don't exist yet
+try:
+    from sqlalchemy import text, inspect as sa_inspect
+    _inspector = sa_inspect(engine)
+    _users_cols = [c['name'] for c in _inspector.get_columns('users')]
+    with engine.connect() as _conn:
+        if 'personality_mode' not in _users_cols:
+            _conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS personality_mode VARCHAR NOT NULL DEFAULT 'Friendly Friend'"))
+            _conn.commit()
+except Exception as _e:
+    print(f"Auto-migration warning: {_e}")
+
 app = FastAPI(
     title="MindMate AI Backend",
     description="Production-ready API for the MindMate AI Personal Wellness Companion.",
@@ -30,7 +42,14 @@ app = FastAPI(
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Adjust for production
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:3000",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174",
+        "http://127.0.0.1:3000",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
