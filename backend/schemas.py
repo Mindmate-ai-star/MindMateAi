@@ -24,6 +24,7 @@ class UserResponse(BaseModel):
     username: str
     email: str
     created_at: datetime
+    role: str
 
     class Config:
         from_attributes = True
@@ -206,6 +207,8 @@ class ChatMessageResponse(BaseModel):
     emotion: str = "neutral"
     intent: str = "general"
     isCrisis: bool = False
+    risk_level: str = "Safe"
+    confidence_score: float = 1.0
 
 class PersonalityUpdateRequest(BaseModel):
     personalityMode: str
@@ -213,3 +216,76 @@ class PersonalityUpdateRequest(BaseModel):
 class PersonalityResponse(BaseModel):
     personalityMode: str
 
+
+# --- NEW SCHEMAS FOR PRODUCTION UPGRADE ---
+
+class EmergencyContactCreate(BaseModel):
+    name: str
+    relationship: str
+    phone_number: str
+    email: Optional[str] = None
+    receive_sms_alerts: bool = True
+    receive_whatsapp_alerts: bool = True
+
+class EmergencyContactResponse(EmergencyContactCreate):
+    id: int
+    user_id: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class EmergencyAlertLogResponse(BaseModel):
+    id: int
+    user_id: int
+    timestamp: datetime
+    risk_level: str
+    confidence_score: float
+    alert_summary: str
+    contacts_notified: Optional[Any] = None
+
+    class Config:
+        from_attributes = True
+
+class UserMemoryCreate(BaseModel):
+    category: str
+    content: str
+
+class UserMemoryResponse(UserMemoryCreate):
+    id: int
+    user_id: int
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class UserFitnessProfileUpdate(BaseModel):
+    age: Optional[int] = None
+    weight_kg: Optional[float] = None
+    height_cm: Optional[float] = None
+    bmi: Optional[float] = None
+    fitness_goals: Optional[str] = None
+    energy_level: Optional[str] = None
+
+class UserFitnessProfileResponse(UserFitnessProfileUpdate):
+    id: int
+    user_id: int
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class ChatMessageLogResponse(BaseModel):
+    id: int
+    user_id: int
+    role: str
+    content: str
+    timestamp: datetime
+    emotion: Optional[str] = None
+    intent: Optional[str] = None
+    risk_level: str
+    confidence_score: float
+
+    class Config:
+        from_attributes = True

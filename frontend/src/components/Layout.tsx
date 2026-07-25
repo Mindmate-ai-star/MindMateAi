@@ -15,7 +15,8 @@ import {
   Sparkles,
   ClipboardList,
   Bot,
-  Mic
+  Mic,
+  Shield
 } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -70,6 +71,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { name: 'Mental Health Test', path: '/mental-health-test', icon: ClipboardList },
     { name: 'AI Friend', path: '/ai-friend', icon: Bot },
     { name: 'AI Talk', path: '/ai-talk', icon: Mic },
+    { name: 'Parent/Doctor Dashboard', path: '/parent-dashboard', icon: Shield },
     { name: 'Onboarding', path: '/onboarding', icon: Compass },
   ];
 

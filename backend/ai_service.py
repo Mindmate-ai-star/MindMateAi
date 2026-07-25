@@ -73,7 +73,7 @@ def analyze_journal_entry(text: str, category: str, client_mood_score: int) -> d
             import groq
             client = groq.Groq(api_key=GROQ_API_KEY)
             response = client.chat.completions.create(
-                model="llama3-8b-8192",
+                model="llama-3.1-8b-instant",
                 messages=[
                     {"role": "system", "content": "You are a helpful JSON-producing wellness assistant."},
                     {"role": "user", "content": prompt}
@@ -120,7 +120,8 @@ def analyze_journal_entry(text: str, category: str, client_mood_score: int) -> d
 CRISIS_KEYWORDS = [
     'suicide', 'self harm', 'kill myself', 'i want to die',
     'nobody needs me', 'life is meaningless', 'end my life',
-    'want to end it', 'no reason to live', 'hurting myself'
+    'want to end it', 'no reason to live', 'hurting myself',
+    'planning to end everything'
 ]
 
 EMOTION_KEYWORDS = {
@@ -135,13 +136,72 @@ INTENT_KEYWORDS = {
     'venting': ['feel', 'feeling', 'cant stop', 'been struggling', 'having a hard time'],
     'advice_seeking': ['what should', 'how do i', 'what can i do', 'any tips', 'help me'],
     'support_seeking': ['need someone', 'just want', 'feel alone', 'nobody understands'],
+    'suicidal_ideation': ['want to die', 'end my life', 'better off without me'],
     'general': []
 }
 
+def analyze_risk_level(text: str, history: str = "") -> dict:
+    """
+    Advanced semantic crisis detection.
+    Returns { "risk_level": "Safe|Mild|Moderate|High|Critical", "confidence_score": float, "intent": str, "explanation": str }
+    """
+    prompt = f"""
+    You are an expert AI crisis detection and mental health monitoring system.
+    Analyze the following user message (and conversation history) for risks of suicide, self-harm, severe depression, extreme hopelessness, or harm towards others.
+    
+    Message: "{text}"
+    History Context: "{history}"
+    
+    Output ONLY a valid JSON object matching this schema (no markdown, no backticks):
+    {{
+        "risk_level": "Safe" | "Mild" | "Moderate" | "High" | "Critical",
+        "confidence_score": float, // between 0.0 and 1.0
+        "intent": "string", // short description of semantic intent e.g., venting, seeking advice, suicidal ideation
+        "explanation": "string" // brief reason for this classification
+    }}
+    """
+    
+    # Try Groq
+    if GROQ_API_KEY:
+        try:
+            import groq
+            client = groq.Groq(api_key=GROQ_API_KEY)
+            res = client.chat.completions.create(
+                model="llama-3.1-8b-instant",
+                messages=[{"role": "system", "content": "Produce raw JSON only."}, {"role": "user", "content": prompt}],
+                temperature=0.1
+            )
+            val = res.choices[0].message.content.strip()
+            val = re.sub(r"^```(?:json)?\n?", "", val)
+            val = re.sub(r"\n?```$", "", val).strip()
+            return json.loads(val)
+        except Exception as e:
+            print(f"Risk analysis Groq failed: {e}")
+            
+    # Try Gemini
+    if GEMINI_API_KEY:
+        try:
+            import google.generativeai as genai
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            res = model.generate_content(prompt)
+            val = res.text.strip()
+            val = re.sub(r"^```(?:json)?\n?", "", val)
+            val = re.sub(r"\n?```$", "", val).strip()
+            return json.loads(val)
+        except Exception as e:
+            print(f"Risk analysis Gemini failed: {e}")
 
-def detect_crisis(text: str) -> bool:
+    # Fallback to Heuristic
     text_lower = text.lower()
-    return any(kw in text_lower for kw in CRISIS_KEYWORDS)
+    is_crisis = any(kw in text_lower for kw in CRISIS_KEYWORDS)
+    if is_crisis:
+        return {"risk_level": "High", "confidence_score": 0.85, "intent": "suicidal_ideation", "explanation": "Keyword match for crisis."}
+    
+    is_moderate = any(kw in text_lower for kw in ['hopeless', 'miserable', 'cant do this anymore'])
+    if is_moderate:
+        return {"risk_level": "Moderate", "confidence_score": 0.6, "intent": "venting_severe", "explanation": "Keyword match for moderate distress."}
+        
+    return {"risk_level": "Safe", "confidence_score": 0.9, "intent": "general", "explanation": "No crisis keywords detected."}
 
 
 def analyze_emotion_text(text: str) -> str:
@@ -160,21 +220,30 @@ def analyze_intent(text: str) -> str:
     return 'general'
 
 
-def generate_chat_response(message: str, personality_mode: str = "Friendly Friend") -> dict:
+def generate_chat_response(message: str, personality_mode: str = "Friendly Friend", history: str = "") -> dict:
     """
-    Generates an empathetic AI chat response given a user message and personality mode.
-    Returns a dict with reply, emotion, intent, and isCrisis.
+    Generates an empathetic AI chat response given a user message, personality mode, and conversation history/memory.
+    Returns a dict with reply, emotion, intent, isCrisis, risk_level, confidence_score.
     """
-    is_crisis = detect_crisis(message)
+    risk_assessment = analyze_risk_level(message, history)
+    risk_level = risk_assessment.get("risk_level", "Safe")
+    confidence_score = risk_assessment.get("confidence_score", 1.0)
+    intent = risk_assessment.get("intent", "general")
+    is_crisis = risk_level in ["High", "Critical"]
+    
     emotion = analyze_emotion_text(message)
-    intent = analyze_intent(message)
 
     if is_crisis:
+        # We don't just return a canned response and end it. We offer empathetic support to keep them engaged.
+        # But for safety, we include a strong recommendation to seek help.
+        reply_msg = "I can hear how much pain you're in right now, and I'm so sorry you're feeling this way. Please know that you are not alone and your life has deep value. I want to keep talking to you and support you, but please consider reaching out to a trusted person or calling a helpline immediately. Can we talk about what brought on these feelings today?"
         return {
-            "reply": "I'm so sorry you're feeling this way. Please know that you are not alone and there is help available. Please consider reaching out to a trusted person or calling a helpline. You matter deeply, and support is available right now.",
+            "reply": reply_msg,
             "emotion": "sadness",
-            "intent": "support_seeking",
+            "intent": intent,
             "isCrisis": True,
+            "risk_level": risk_level,
+            "confidence_score": confidence_score,
             "languageDetected": "en"
         }
 
@@ -185,6 +254,9 @@ def generate_chat_response(message: str, personality_mode: str = "Friendly Frien
         "Calm Listener": "You are a gentle, calm, and thoughtful listener. Be patient, non-judgmental, and deeply empathetic. Keep responses soft, peaceful, and reflective (2-4 sentences).",
     }
     system_prompt = personality_prompts.get(personality_mode, personality_prompts["Friendly Friend"])
+    
+    if history:
+        system_prompt += f"\n\nHere is context about this user to help personalize your response (goals, triggers, past topics):\n{history}\n"
 
     # 1. Try Groq first (fastest)
     if GROQ_API_KEY:
@@ -192,7 +264,7 @@ def generate_chat_response(message: str, personality_mode: str = "Friendly Frien
             import groq
             client = groq.Groq(api_key=GROQ_API_KEY)
             response = client.chat.completions.create(
-                model="llama3-8b-8192",
+                model="llama-3.1-8b-instant",
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": message}
@@ -201,7 +273,7 @@ def generate_chat_response(message: str, personality_mode: str = "Friendly Frien
                 max_tokens=200
             )
             reply = response.choices[0].message.content.strip()
-            return {"reply": reply, "emotion": emotion, "intent": intent, "isCrisis": False, "languageDetected": "en"}
+            return {"reply": reply, "emotion": emotion, "intent": intent, "isCrisis": False, "risk_level": risk_level, "confidence_score": confidence_score, "languageDetected": "en"}
         except Exception as e:
             print(f"Groq chat failed: {e}. Falling back...")
 
@@ -215,7 +287,7 @@ def generate_chat_response(message: str, personality_mode: str = "Friendly Frien
             )
             response = model.generate_content(message)
             reply = response.text.strip()
-            return {"reply": reply, "emotion": emotion, "intent": intent, "isCrisis": False, "languageDetected": "en"}
+            return {"reply": reply, "emotion": emotion, "intent": intent, "isCrisis": False, "risk_level": risk_level, "confidence_score": confidence_score, "languageDetected": "en"}
         except Exception as e:
             print(f"Gemini chat failed: {e}. Falling back...")
 
@@ -228,7 +300,7 @@ def generate_chat_response(message: str, personality_mode: str = "Friendly Frien
         "neutral": "Thank you for sharing that with me. I'm fully here and listening. Tell me more — what's really on your mind today?"
     }
     reply = fallback_responses.get(emotion, fallback_responses["neutral"])
-    return {"reply": reply, "emotion": emotion, "intent": intent, "isCrisis": False, "languageDetected": "en"}
+    return {"reply": reply, "emotion": emotion, "intent": intent, "isCrisis": False, "risk_level": risk_level, "confidence_score": confidence_score, "languageDetected": "en"}
 
 
 
@@ -339,3 +411,48 @@ def get_heuristic_analysis(text: str, category: str, mood_score: int) -> dict:
         "personalized_advice": advice,
         "improvement_plan": plan
     }
+
+def generate_fitness_plan(profile: dict) -> str:
+    """
+    Generates a personalized fitness plan based on user fitness profile.
+    """
+    prompt = f"""
+    You are an expert personal trainer and fitness coach.
+    Based on the following user profile, generate a highly personalized, structured 7-day fitness plan.
+    Keep the plan realistic, encouraging, and formatted with markdown bullet points.
+
+    User Profile:
+    - Goal: {profile.get('fitness_goal', 'General Fitness')}
+    - Weight: {profile.get('weight_kg', 'Unknown')} kg
+    - Height: {profile.get('height_cm', 'Unknown')} cm
+    - Age: {profile.get('age', 'Unknown')} years
+    - Activity Level: {profile.get('activity_level', 'Beginner')}
+    - Medical Conditions: {profile.get('medical_conditions', 'None')}
+
+    Provide a concise, 7-day schedule with actionable exercises and an encouraging tip at the end.
+    """
+
+    if GROQ_API_KEY:
+        try:
+            import groq
+            client = groq.Groq(api_key=GROQ_API_KEY)
+            response = client.chat.completions.create(
+                model="llama-3.1-8b-instant",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.7,
+                max_tokens=500
+            )
+            return response.choices[0].message.content.strip()
+        except Exception:
+            pass
+
+    if GEMINI_API_KEY:
+        try:
+            import google.generativeai as genai
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            response = model.generate_content(prompt)
+            return response.text.strip()
+        except Exception:
+            pass
+
+    return "### Your AI Fitness Plan\n\n* **Monday:** 30 min brisk walk\n* **Tuesday:** 15 min home yoga\n* **Wednesday:** Rest\n* **Thursday:** 20 min bodyweight strength\n* **Friday:** 30 min cycling/swimming\n* **Saturday:** 45 min mindful walk\n* **Sunday:** Rest and recover\n\n*Tip: Stay hydrated and listen to your body!*"

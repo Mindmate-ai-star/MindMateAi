@@ -10,6 +10,7 @@ import Register from './pages/Register';
 import MentalHealthTest from './pages/MentalHealthTest';
 import AIFriend from './pages/AIFriend';
 import AITalk from './pages/AITalk';
+import ParentDashboard from './pages/ParentDashboard';
 // Category Modules imports
 import CareerStress from './pages/modules/CareerStress';
 import StudyPressure from './pages/modules/StudyPressure';
@@ -87,6 +88,14 @@ function App() {
           element={
             <Layout>
               <AITalk />
+            </Layout>
+          }
+        />
+        <Route
+          path="/parent-dashboard"
+          element={
+            <Layout>
+              <ParentDashboard />
             </Layout>
           }
         />

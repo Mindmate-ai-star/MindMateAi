@@ -74,6 +74,7 @@ export const WorkoutSession: React.FC = () => {
       let lastVideoTime = -1;
       
       const renderLoop = async () => {
+        if (!poseLandmarker) return;
         if (video.currentTime !== lastVideoTime) {
           lastVideoTime = video.currentTime;
           const results = poseLandmarker.detectForVideo(video, performance.now());

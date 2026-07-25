@@ -25,11 +25,16 @@ Base.metadata.create_all(bind=engine)
 try:
     from sqlalchemy import text, inspect as sa_inspect
     _inspector = sa_inspect(engine)
-    _users_cols = [c['name'] for c in _inspector.get_columns('users')]
-    with engine.connect() as _conn:
-        if 'personality_mode' not in _users_cols:
-            _conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS personality_mode VARCHAR NOT NULL DEFAULT 'Friendly Friend'"))
-            _conn.commit()
+    
+    if sa_inspect(engine).has_table('users'):
+        _users_cols = [c['name'] for c in _inspector.get_columns('users')]
+        with engine.connect() as _conn:
+            if 'personality_mode' not in _users_cols:
+                _conn.execute(text("ALTER TABLE users ADD COLUMN personality_mode VARCHAR NOT NULL DEFAULT 'Friendly Friend'"))
+                _conn.commit()
+            if 'role' not in _users_cols:
+                _conn.execute(text("ALTER TABLE users ADD COLUMN role VARCHAR NOT NULL DEFAULT 'user'"))
+                _conn.commit()
 except Exception as _e:
     print(f"Auto-migration warning: {_e}")
 

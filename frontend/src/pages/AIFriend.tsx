@@ -12,6 +12,8 @@ interface Message {
   emotionDetected?: string;
   intentDetected?: string;
   languageDetected?: string;
+  risk_level?: string;
+  confidence_score?: number;
   timestamp: Date;
 }
 
@@ -160,9 +162,9 @@ const AIFriend = () => {
         headers: authHeaders
       });
       
-      const { reply, emotion, intent, isCrisis, languageDetected } = res.data;
+      const { reply, emotion, intent, isCrisis, risk_level, confidence_score, languageDetected } = res.data;
       
-      if (isCrisis) {
+      if (isCrisis || risk_level === 'High' || risk_level === 'Critical') {
         setCrisisAlert(true);
         setCrisisStep(1);
         setCrisisNotified(false);
@@ -174,6 +176,8 @@ const AIFriend = () => {
         emotionDetected: emotion,
         intentDetected: intent,
         languageDetected: languageDetected,
+        risk_level: risk_level,
+        confidence_score: confidence_score,
         timestamp: new Date() 
       };
 
@@ -235,8 +239,8 @@ const AIFriend = () => {
                   <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="space-y-4">
                     <p className="text-lg">It sounds like you are going through an incredibly difficult time. You don't have to face this alone.</p>
                     <div className="bg-slate-800 p-4 rounded-xl space-y-3">
-                      <div className="font-bold text-lg">National Suicide Prevention Lifeline</div>
-                      <div className="text-2xl text-indigo-400 font-extrabold">988</div>
+                      <div className="font-bold text-lg">Emergency Helpline</div>
+                      <div className="text-2xl text-indigo-400 font-extrabold">8968547783</div>
                       <p className="text-sm text-slate-400">Available 24/7. Free and confidential.</p>
                     </div>
                     <div className="bg-slate-800 p-4 rounded-xl space-y-3">
@@ -365,6 +369,15 @@ const AIFriend = () => {
                       {msg.intentDetected && (
                         <span className="text-xs font-medium bg-emerald-900/40 text-emerald-300 px-3 py-1.5 rounded-full capitalize border border-emerald-500/30">
                           Intent: {msg.intentDetected}
+                        </span>
+                      )}
+                      {msg.risk_level && msg.risk_level !== 'Safe' && (
+                        <span className={`text-xs font-medium px-3 py-1.5 rounded-full capitalize border ${
+                          msg.risk_level === 'High' || msg.risk_level === 'Critical' ? 'bg-red-900/40 text-red-300 border-red-500/30' :
+                          msg.risk_level === 'Moderate' ? 'bg-orange-900/40 text-orange-300 border-orange-500/30' :
+                          'bg-blue-900/40 text-blue-300 border-blue-500/30'
+                        }`}>
+                          Risk: {msg.risk_level} {msg.confidence_score ? `(${(msg.confidence_score * 100).toFixed(0)}%)` : ''}
                         </span>
                       )}
                     </div>

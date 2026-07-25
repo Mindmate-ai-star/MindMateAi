@@ -10,6 +10,8 @@ export const Fitness: React.FC = () => {
   const [workoutType, setWorkoutType] = useState('Home Yoga / Stretching');
   const [duration, setDuration] = useState(30); // in minutes
   const [logging, setLogging] = useState(false);
+  const [aiPlan, setAiPlan] = useState<string | null>(null);
+  const [generatingPlan, setGeneratingPlan] = useState(false);
   const isFirstRender = useRef(true);
 
   // Auto-save Water Intake and Calories
@@ -72,6 +74,22 @@ export const Fitness: React.FC = () => {
       alert(err.message || "Failed to log progress.");
     } finally {
       setLogging(false);
+    }
+  };
+
+  const handleGeneratePlan = async () => {
+    setGeneratingPlan(true);
+    try {
+      const res = await api.getFitnessPlan();
+      setAiPlan(res.plan);
+    } catch (e: any) {
+      if (e.message && e.message.includes('not found')) {
+        alert("Please set up your fitness profile first (API route needs a settings page).");
+      } else {
+        alert("Failed to generate plan.");
+      }
+    } finally {
+      setGeneratingPlan(false);
     }
   };
 
@@ -259,6 +277,44 @@ export const Fitness: React.FC = () => {
                 Rather than forcing rigorous 2-hour workout shifts, focus on short 15-to-30 minute daily sequences. Micro-activities consistently maintain neural endorphins and combat physical burnout.
               </p>
             </div>
+          </Card>
+
+          {/* AI FITNESS PLAN */}
+          <Card className="bg-slate-900/10 border-slate-800/40">
+            <CardHeader className="pb-1">
+              <CardTitle className="text-base font-bold flex items-center space-x-2">
+                <Sparkles className="w-5 h-5 text-teal-400" />
+                <span>Personalized AI Plan</span>
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Generate a 7-day routine based on your body profile.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-6 pt-2 space-y-4">
+              {!aiPlan ? (
+                <button
+                  onClick={handleGeneratePlan}
+                  disabled={generatingPlan}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-xs font-bold transition-all disabled:opacity-50 text-white shadow-lg shadow-teal-500/20"
+                >
+                  {generatingPlan ? 'Generating Plan...' : 'Generate AI Routine'}
+                </button>
+              ) : (
+                <div className="bg-slate-950/50 p-4 rounded-xl border border-slate-800 text-xs text-slate-300 space-y-2 max-h-60 overflow-y-auto">
+                  {aiPlan.split('\n').map((line, idx) => (
+                    <p key={idx} className={line.startsWith('###') ? "text-teal-400 font-bold text-sm mb-2" : "leading-relaxed"}>
+                      {line.replace(/\*\*/g, '')}
+                    </p>
+                  ))}
+                  <button 
+                    onClick={() => setAiPlan(null)}
+                    className="w-full mt-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-bold text-white transition-colors"
+                  >
+                    Clear Plan
+                  </button>
+                </div>
+              )}
+            </CardContent>
           </Card>
         </div>
 

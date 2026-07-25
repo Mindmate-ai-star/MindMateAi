@@ -187,8 +187,8 @@ const ChatInterface = () => {
               <CardContent className="p-6 space-y-4">
                 <p className="text-lg">It sounds like you are going through an incredibly difficult time. You don't have to face this alone.</p>
                 <div className="bg-slate-100 dark:bg-slate-800 p-4 rounded-xl space-y-3">
-                  <div className="font-bold text-lg">National Suicide Prevention Lifeline</div>
-                  <div className="text-2xl text-indigo-600 font-extrabold">988</div>
+                  <div className="font-bold text-lg">Emergency Helpline</div>
+                  <div className="text-2xl text-indigo-600 font-extrabold">8968547783</div>
                   <p className="text-sm text-slate-500">Available 24/7. Free and confidential.</p>
                 </div>
                 <div className="bg-slate-100 dark:bg-slate-800 p-4 rounded-xl space-y-3">

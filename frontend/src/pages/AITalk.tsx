@@ -1,14 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Mic, MicOff, Volume2, VolumeX, ShieldAlert, PhoneCall, CheckCircle2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import { SplineScene } from "@/components/ui/splite";
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 
 const AITalk = () => {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [aiResponse, setAiResponse] = useState('I am here to listen. Speak whenever you are ready.');
   const [isSpeaking, setIsSpeaking] = useState(false);
+  
+  // Crisis Alert State
+  const [crisisAlert, setCrisisAlert] = useState(false);
+  const [crisisStep, setCrisisStep] = useState(1);
+  const [isLoading, setIsLoading] = useState(false);
+
   const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
@@ -50,15 +57,21 @@ const AITalk = () => {
     
     try {
       setAiResponse('Thinking...');
-      const res = await axios.post('http://localhost:5000/api/chat/message', { 
+      const token = localStorage.getItem('mindmate_token');
+      const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await axios.post('http://localhost:8000/api/chat/message', { 
         message: text,
       }, {
-        headers: { 'user-id': '1' }
+        headers: authHeaders
       });
       
-      const reply = res.data.reply;
+      const { reply, languageDetected, isCrisis, risk_level } = res.data;
+      if (isCrisis || risk_level === 'High' || risk_level === 'Critical') {
+        setCrisisAlert(true);
+        setCrisisStep(1);
+      }
       setAiResponse(reply);
-      speakText(reply, res.data.languageDetected);
+      speakText(reply, languageDetected);
     } catch (e) {
       console.error(e);
       setAiResponse('I am having trouble connecting. Could you please repeat that?');
@@ -97,8 +110,89 @@ const AITalk = () => {
     }
   };
 
+  const notifyEmergencyContacts = async () => {
+    setIsLoading(true);
+    try {
+      const token = localStorage.getItem('mindmate_token');
+      const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+      await axios.post('http://localhost:8000/api/emergency/notify', {}, { headers: authHeaders });
+      setCrisisStep(3);
+    } catch (error: any) {
+      console.error(error);
+      alert("Unable to notify contacts automatically. Please use the helplines listed.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="flex flex-col items-center justify-center h-screen w-full bg-slate-950 text-white relative overflow-hidden">
+      
+      {/* Crisis Overlay */}
+      <AnimatePresence>
+        {crisisAlert && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <Card className="max-w-lg w-full border-red-500 shadow-2xl bg-slate-900/90 text-white">
+              <CardHeader className="bg-red-950/50 border-b border-red-900 pb-4">
+                <CardTitle className="text-red-500 flex items-center gap-2 text-xl font-bold">
+                  <ShieldAlert size={24} /> Support & Safety
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-6 space-y-4">
+                {crisisStep === 1 && (
+                  <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="space-y-4">
+                    <p className="text-lg">It sounds like you are going through an incredibly difficult time. You don't have to face this alone.</p>
+                    <div className="bg-slate-800 p-4 rounded-xl space-y-3">
+                      <div className="font-bold text-lg">Emergency Helpline</div>
+                      <div className="text-2xl text-indigo-400 font-extrabold">8968547783</div>
+                    </div>
+                    <div className="flex gap-4 pt-4">
+                      <button onClick={() => setCrisisAlert(false)} className="flex-1 px-4 py-3 bg-slate-700 hover:bg-slate-600 text-white font-medium rounded-xl transition">
+                        I'm Okay
+                      </button>
+                      <button onClick={() => setCrisisStep(2)} className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg transition-all">
+                        Get More Help
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+
+                {crisisStep === 2 && (
+                  <motion.div initial={{ x: 50, opacity: 0 }} animate={{ x: 0, opacity: 1 }} className="space-y-6 py-4 text-center">
+                    <PhoneCall size={48} className="mx-auto text-indigo-500 mb-4" />
+                    <h3 className="text-2xl font-bold">Would you like us to notify your emergency contacts?</h3>
+                    <p className="text-slate-400">If you have enabled Emergency Monitoring, we will securely send an alert to your trusted contacts via WhatsApp and SMS.</p>
+                    <div className="flex gap-4 pt-4">
+                      <button onClick={() => setCrisisAlert(false)} className="flex-1 px-4 py-3 bg-slate-700 hover:bg-slate-600 text-white font-medium rounded-xl transition">
+                        No, skip this
+                      </button>
+                      <button onClick={notifyEmergencyContacts} disabled={isLoading} className="flex-1 bg-red-600 disabled:opacity-50 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg transition-all">
+                        Yes, Notify Them
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+
+                {crisisStep === 3 && (
+                  <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="space-y-6 py-4 text-center">
+                    <CheckCircle2 size={48} className="mx-auto text-emerald-500 mb-4" />
+                    <h3 className="text-2xl font-bold text-emerald-500">Notifications Sent</h3>
+                    <button onClick={() => setCrisisAlert(false)} className="w-full mt-4 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 px-4 rounded-xl transition">
+                      Return to Chat
+                    </button>
+                  </motion.div>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Background blobs */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-600/20 rounded-full mix-blend-screen filter blur-[100px] animate-pulse"></div>
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-cyan-600/20 rounded-full mix-blend-screen filter blur-[100px] animate-pulse" style={{ animationDelay: '2s' }}></div>

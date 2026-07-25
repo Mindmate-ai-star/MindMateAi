@@ -279,5 +279,21 @@ export const api = {
   // Wellness Report API
   async getWellnessReport(): Promise<WellnessReportResponse> {
     return request<WellnessReportResponse>('/api/wellness-report');
+  },
+
+  // Fitness Profile & AI Plan API
+  async getFitnessProfile(): Promise<any> {
+    return request<any>('/api/fitness-profile');
+  },
+
+  async updateFitnessProfile(data: any): Promise<any> {
+    return request<any>('/api/fitness-profile', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async getFitnessPlan(): Promise<{ plan: string }> {
+    return request<{ plan: string }>('/api/fitness-plan');
   }
 };
