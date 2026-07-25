@@ -1,30 +1,35 @@
-# Build frontend
-FROM node:18 AS frontend-build
+# ---- Stage 1: Build React Frontend ----
+FROM node:20-slim AS frontend-build
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
-RUN npm install
+RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-# Build backend and serve
-FROM python:3.10-slim
+# ---- Stage 2: Python Backend + Serve Frontend ----
+FROM python:3.11-slim
 WORKDIR /app
 
-# Copy built frontend
-COPY --from=frontend-build /app/frontend/dist /app/frontend/dist
+# Install curl for the CockroachDB cert
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
-# Install backend dependencies
-COPY backend/requirements.txt backend/
-RUN pip install --no-cache-dir -r backend/requirements.txt
+# Copy requirements and install
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy backend source
-COPY backend/ backend/
+# Copy the whole project so module imports work (from backend.xxx)
+COPY backend/ ./backend/
 
-# Set environment variable for CockroachDB root cert download if necessary
-RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
-RUN curl -o backend/root.crt 'https://cockroachlabs.cloud/clusters/98f6cabb-1588-408c-8577-93cb9e0ce61b/cert'
+# Copy built frontend dist into place (backend/main.py looks at ../frontend/dist)
+COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 
-# Run the backend
+# Download CockroachDB SSL cert
+RUN curl -sSL -o /app/backend/root.crt \
+    'https://cockroachlabs.cloud/clusters/98f6cabb-1588-408c-8577-93cb9e0ce61b/cert'
+
+# Expose port
 ENV PORT=8000
-EXPOSE $PORT
-CMD ["sh", "-c", "cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT"]
+EXPOSE 8000
+
+# Run from /app so that `from backend.xxx` imports resolve correctly
+CMD uvicorn backend.main:app --host 0.0.0.0 --port ${PORT}

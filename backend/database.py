@@ -9,8 +9,21 @@ load_dotenv(os.path.join(_backend_dir, '.env'))
 
 # Resolve APPDATA in the DATABASE_URL for Windows CockroachDB cert path
 _raw_url = os.getenv("DATABASE_URL", "sqlite:///./mindmate.db")
-_appdata = os.environ.get("APPDATA", "").replace("\\", "/")
-DATABASE_URL = _raw_url.replace("${APPDATA}", _appdata)
+
+# Fix cert path for cross-platform compatibility
+if "${APPDATA}" in _raw_url:
+    _appdata = os.environ.get("APPDATA", "").replace("\\", "/")
+    _raw_url = _raw_url.replace("${APPDATA}", _appdata)
+
+# On Linux (production/Railway), replace the cert path with the one downloaded by Dockerfile
+if "sslrootcert=" in _raw_url and not os.name == "nt":
+    # Find the backend directory and use the root.crt placed there
+    _cert_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "root.crt")
+    import re
+    _raw_url = re.sub(r"sslrootcert=[^&]*", f"sslrootcert={_cert_path}", _raw_url)
+
+DATABASE_URL = _raw_url
+
 
 # Configure engine based on database type
 connect_args = {}
