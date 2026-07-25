@@ -5,7 +5,7 @@ import axios from 'axios';
 import { SplineScene } from "@/components/ui/splite";
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000' : '');
 
 const AITalk = () => {
   const [isListening, setIsListening] = useState(false);

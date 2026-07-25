@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SplineScene as SplineRobot } from '../components/ui/splite';
 import { BackgroundGradientAnimation } from '../components/ui/background-gradient-animation';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000' : '');
 
 interface Message {
   role: 'user' | 'assistant';

@@ -56,6 +56,10 @@ app.add_middleware(
 # --- ROOT ---
 @app.get("/")
 def read_root():
+    frontend_path = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
+    index_file = os.path.join(frontend_path, "index.html")
+    if os.path.isfile(index_file):
+        return FileResponse(index_file)
     return {"status": "healthy", "service": "MindMate AI Backend API", "time": datetime.utcnow().isoformat()}
 
 # --- AUTH ENDPOINTS ---

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Lock, Plus, UserPlus, AlertTriangle, Activity, Brain, Phone, Calendar, Target, TrendingUp, ShieldAlert, HeartPulse } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, Legend } from 'recharts';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000' : '');
 
 export default function ParentDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
