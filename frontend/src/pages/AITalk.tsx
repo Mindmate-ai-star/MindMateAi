@@ -5,6 +5,8 @@ import axios from 'axios';
 import { SplineScene } from "@/components/ui/splite";
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
 const AITalk = () => {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
@@ -59,7 +61,7 @@ const AITalk = () => {
       setAiResponse('Thinking...');
       const token = localStorage.getItem('mindmate_token');
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await axios.post('http://localhost:8000/api/chat/message', { 
+      const res = await axios.post(`${API_BASE}/api/chat/message`, { 
         message: text,
       }, {
         headers: authHeaders
@@ -115,7 +117,7 @@ const AITalk = () => {
     try {
       const token = localStorage.getItem('mindmate_token');
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-      await axios.post('http://localhost:8000/api/emergency/notify', {}, { headers: authHeaders });
+      await axios.post(`${API_BASE}/api/emergency/notify`, {}, { headers: authHeaders });
       setCrisisStep(3);
     } catch (error: any) {
       console.error(error);

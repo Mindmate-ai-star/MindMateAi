@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Lock, Plus, UserPlus, AlertTriangle, Activity, Brain, Phone, Calendar, Target, TrendingUp, ShieldAlert, HeartPulse } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, Legend } from 'recharts';
 
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
 export default function ParentDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
@@ -36,14 +38,14 @@ export default function ParentDashboard() {
       const token = localStorage.getItem('token');
       if (!token) return;
       
-      const contactsRes = await fetch('http://localhost:8000/api/parent/contacts', {
+      const contactsRes = await fetch(`${API_BASE}/api/parent/contacts`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (contactsRes.ok) {
         setContacts(await contactsRes.json());
       }
 
-      const alertsRes = await fetch('http://localhost:8000/api/parent/alerts', {
+      const alertsRes = await fetch(`${API_BASE}/api/parent/alerts`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (alertsRes.ok) {
@@ -58,7 +60,7 @@ export default function ParentDashboard() {
     e.preventDefault();
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch('http://localhost:8000/api/parent/contacts', {
+      const res = await fetch(`${API_BASE}/api/parent/contacts`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

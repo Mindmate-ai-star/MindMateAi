@@ -6,6 +6,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SplineScene as SplineRobot } from '../components/ui/splite';
 import { BackgroundGradientAnimation } from '../components/ui/background-gradient-animation';
 
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
 interface Message {
   role: 'user' | 'assistant';
   content: string;
@@ -78,7 +80,7 @@ const AIFriend = () => {
     // Fetch user's personality mode preference
     const token = localStorage.getItem('mindmate_token');
     const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-    axios.get('http://localhost:8000/api/user/personality', { headers: authHeaders })
+    axios.get(`${API_BASE}/api/user/personality`, { headers: authHeaders })
       .then(res => {
         if (res.data?.personalityMode) {
           setPersonalityMode(res.data.personalityMode);
@@ -114,7 +116,7 @@ const AIFriend = () => {
     try {
       const token = localStorage.getItem('mindmate_token');
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-      await axios.put('http://localhost:8000/api/user/personality', { personalityMode: mode }, {
+      await axios.put(`${API_BASE}/api/user/personality`, { personalityMode: mode }, {
         headers: authHeaders
       });
     } catch (e) {
@@ -155,7 +157,7 @@ const AIFriend = () => {
     try {
       const token = localStorage.getItem('mindmate_token');
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await axios.post('http://localhost:8000/api/chat/message', { 
+      const res = await axios.post(`${API_BASE}/api/chat/message`, { 
         message: userMsg.content,
         personalityMode
       }, {
@@ -200,7 +202,7 @@ const AIFriend = () => {
     try {
       const token = localStorage.getItem('mindmate_token');
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-      await axios.post('http://localhost:8000/api/emergency/notify', {}, {
+      await axios.post(`${API_BASE}/api/emergency/notify`, {}, {
         headers: authHeaders
       });
       setCrisisNotified(true);
