@@ -578,3 +578,24 @@ def chat_message(req: ChatMessageRequest, current_user: User = Depends(get_curre
 def emergency_notify(current_user: User = Depends(get_current_user)):
     # Placeholder: In production, integrate Twilio/email here
     return {"status": "notified", "message": "Emergency contacts have been alerted."}
+
+# --- SERVE FRONTEND STATIC FILES (FOR SINGLE-CONTAINER DEPLOYMENT) ---
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+import os
+
+frontend_path = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
+if os.path.isdir(frontend_path):
+    app.mount("/assets", StaticFiles(directory=os.path.join(frontend_path, "assets")), name="assets")
+    
+    # Catch-all for React Router
+    @app.get("/{full_path:path}")
+    async def serve_frontend(full_path: str):
+        # Prevent it from interfering with /api/ routes
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API route not found")
+            
+        file_path = os.path.join(frontend_path, full_path)
+        if os.path.isfile(file_path):
+            return FileResponse(file_path)
+        return FileResponse(os.path.join(frontend_path, "index.html"))
