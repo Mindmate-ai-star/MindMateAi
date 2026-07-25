@@ -62,6 +62,17 @@ def read_root():
         return FileResponse(index_file)
     return {"status": "healthy", "service": "MindMate AI Backend API", "time": datetime.utcnow().isoformat()}
 
+@app.get("/api/debug/keys")
+def debug_keys():
+    from backend.config import GROQ_API_KEY, GEMINI_API_KEY, DATABASE_URL
+    return {
+        "groq_key_loaded": bool(GROQ_API_KEY),
+        "groq_key_length": len(GROQ_API_KEY) if GROQ_API_KEY else 0,
+        "gemini_key_loaded": bool(GEMINI_API_KEY),
+        "database_url_type": DATABASE_URL.split("://")[0] if DATABASE_URL else "None",
+        "env_var_raw_groq": bool(os.environ.get("GROQ_API_KEY"))
+    }
+
 # --- AUTH ENDPOINTS ---
 @app.post("/api/auth/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user_in: UserCreate, db: Session = Depends(get_db)):
